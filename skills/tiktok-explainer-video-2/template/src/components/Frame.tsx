@@ -81,7 +81,7 @@ export const SceneTitle: React.FC<{ text: string; first?: boolean }> = ({ text, 
   );
 };
 
-/** Маленькая плашка «Озвучено ИИ» (показывается, если голос синтезирован). */
+/** Маленькая плашка «Озвучено ИИ» (показывается, если голос из нейросети). */
 export const AiBadge: React.FC<{ style?: React.CSSProperties }> = ({ style }) =>
   TL.aiVoice ? (
     <div

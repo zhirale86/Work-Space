@@ -1,4 +1,4 @@
-// Данные голоса: public/timeline.json пишет scripts/tts.py (или разметка живого голоса).
+// Данные голоса: public/timeline.json пишет scripts/voice.py из присланных аудиофайлов.
 import data from "../public/timeline.json";
 
 export type Word = { text: string; startMs: number; endMs: number };
