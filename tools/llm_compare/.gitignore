@@ -1,0 +1,5 @@
+.env
+results/
+screens/*
+!screens/.gitkeep
+.pytest_cache/

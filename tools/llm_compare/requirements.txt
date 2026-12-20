@@ -1,0 +1,4 @@
+gigachat>=0.2.4
+openai>=1.40
+pyyaml>=6
+pytest>=8
