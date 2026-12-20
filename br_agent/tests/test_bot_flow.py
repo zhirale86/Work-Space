@@ -14,6 +14,7 @@ from br_agent.bot.config import Config
 from br_agent.bot.market import Market
 from br_agent.bot.storage import Storage
 from br_agent.tests.conftest import make_bars
+from br_agent.tests.fakes import FakeLLM, fake_market
 
 OWNER, STRANGER = 111, 999
 
@@ -57,13 +58,15 @@ def fake_specs():
 
 
 @pytest.fixture
-def env(tmp_path: Path):
+def env(tmp_path: Path, request):
     config = Config("123:TEST", frozenset({OWNER}), tmp_path)
     db = Storage(":memory:")
     session = FakeSession()
     bot = build_bot(config)
     bot.session = session
-    dp = build_dispatcher(config, db, Market(series_fn=fake_series, specs_fn=fake_specs))
+    with_llm = getattr(request, "param", False)
+    market = fake_market() if with_llm else Market(series_fn=fake_series, specs_fn=fake_specs)
+    dp = build_dispatcher(config, db, market, FakeLLM() if with_llm else None)
     counter = {"n": 0}
 
     async def send_text(text, user=OWNER):
@@ -136,3 +139,17 @@ async def test_command_interrupts_input_state(env):
     await env["press"]("set:risk_pct")
     await env["text"]("/help")
     assert "Бот анализа фьючерса BR" in env["session"].texts()[-1]
+
+
+@pytest.mark.parametrize("env", [True], indirect=True)
+async def test_full_analysis_in_bot(env):
+    await env["text"]("/settings")
+    await env["press"]("set:deposit")
+    await env["text"]("300000")
+    await env["photo"]()
+    await env["press"]("tf:1:H1")
+    texts = env["session"].texts()
+    assert any(t.startswith("⏳ H1:") for t in texts)  # этапы показываются
+    assert "ИТОГ: ЛОНГ" in texts[-1] and "контр." in texts[-1]
+    row = env["db"].get_request(1)
+    assert row["status"] == "done" and '"consolidator"' in row["snapshot_json"]

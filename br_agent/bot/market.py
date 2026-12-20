@@ -35,10 +35,12 @@ class Market:
         self._specs: tuple[float, pd.DataFrame] | None = None
         self._lock = threading.Lock()
 
-    def _iss(self) -> IssClient:
+    def iss(self) -> IssClient:
         if self._client is None:
             self._client = IssClient()
         return self._client
+
+    _iss = iss
 
     def series(self, tf: str) -> pd.DataFrame:
         with self._lock:  # один загрузчик за раз: ISS не любит параллельные пачки запросов

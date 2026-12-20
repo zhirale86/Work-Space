@@ -25,7 +25,7 @@ COMMANDS = [
 ]
 
 
-def build_dispatcher(config: Config, db: Storage, market: Market) -> Dispatcher:
+def build_dispatcher(config: Config, db: Storage, market: Market, llm=None) -> Dispatcher:
     dp = Dispatcher()
     access = AccessMiddleware(config.allowed_user_ids)
     dp.message.outer_middleware(access)
@@ -35,6 +35,7 @@ def build_dispatcher(config: Config, db: Storage, market: Market) -> Dispatcher:
     dp["db"] = db
     dp["market"] = market
     dp["config"] = config
+    dp["llm"] = llm  # None — бот работает без модели, только расчёт по данным биржи
     return dp
 
 

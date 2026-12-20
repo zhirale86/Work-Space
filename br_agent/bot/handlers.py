@@ -12,7 +12,12 @@ from aiogram import BaseMiddleware, Bot, F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, TelegramObject
+from aiogram.types import (
+    CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions, Message, TelegramObject,
+)
+
+from ..agent.orchestrator import analyze
+from ..agent.report import render
 
 from . import formatting as fmt
 from .config import Config
@@ -62,7 +67,7 @@ HELP = """<b>Бот анализа фьючерса BR (Brent, Мосбиржа)
 /settings — депозит, % риска, лимиты
 /cancel — отменить ввод
 
-Сейчас бот считает цифры по данным Мосбиржи. Чтение скрина, новости и итоговая рекомендация появятся на следующем этапе."""
+Анализ занимает около минуты: бот читает скрин, считает технику по данным биржи, смотрит открытый интерес на FORTS, ищет новости и сводит всё в итог с размером позиции по вашим настройкам."""
 
 
 class AccessMiddleware(BaseMiddleware):
@@ -197,23 +202,41 @@ async def cmd_analyze(message: Message, db: Storage) -> None:
 
 
 @router.callback_query(F.data.startswith("tf:"))
-async def cb_timeframe(callback: CallbackQuery, db: Storage, market: Market) -> None:
+async def cb_timeframe(callback: CallbackQuery, db: Storage, market: Market, llm=None) -> None:
     _, raw_id, tf = callback.data.split(":")
     req = db.get_request(int(raw_id))
     if req is None or req["user_id"] != callback.from_user.id or tf not in TIMEFRAMES:
         await callback.answer("Запрос не найден")
         return
     await callback.answer()
-    await callback.message.edit_text(f"Загружаю данные Мосбиржи, {tf}…")
+    msg = callback.message
+
+    if llm is None:  # модель не подключена — только расчёт по данным биржи
+        await msg.edit_text(f"Загружаю данные Мосбиржи, {tf}…")
+        try:
+            snap, spec = await market.analyze_async(tf)
+        except Exception as exc:
+            log.exception("ошибка сводки запроса %s", raw_id)
+            db.finish_request(int(raw_id), tf, None, status="error")
+            await msg.edit_text(f"Не удалось получить данные Мосбиржи: {exc}. Попробуйте позже.")
+            return
+        db.finish_request(int(raw_id), tf, snap)
+        await msg.edit_text(fmt.snapshot_text(snap, spec))
+        return
+
+    async def progress(text: str) -> None:
+        await msg.edit_text(f"⏳ {tf}: {text}")
+
+    user = db.get_user(callback.from_user.id)
     try:
-        snap, spec = await market.analyze_async(tf)
-    except Exception as exc:  # сеть, ISS, пустые данные — пользователю короткое объяснение, в лог подробности
+        result = await analyze(llm, market, tf, user, req["screenshot_path"], progress)
+    except Exception as exc:
         log.exception("ошибка анализа запроса %s", raw_id)
         db.finish_request(int(raw_id), tf, None, status="error")
-        await callback.message.edit_text(f"Не удалось получить данные Мосбиржи: {exc}. Попробуйте позже.")
+        await msg.edit_text(f"Анализ не удался: {type(exc).__name__}. Попробуйте ещё раз через минуту.")
         return
-    db.finish_request(int(raw_id), tf, snap)
-    await callback.message.edit_text(fmt.snapshot_text(snap, spec))
+    db.finish_request(int(raw_id), tf, result.journal())
+    await msg.edit_text(render(result), link_preview_options=LinkPreviewOptions(is_disabled=True))
 
 
 # --- калькулятор позиции --------------------------------------------------------------------

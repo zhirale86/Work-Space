@@ -69,7 +69,7 @@ def snapshot_text(snap: dict, spec: ContractSpec | None) -> str:
         lines.append("")
         lines.append(f"ГО {num(spec.initial_margin, 0)} ₽ · шаг {num(spec.min_step)} = {num(spec.step_price)} ₽")
     lines.append("")
-    lines.append("<i>Это расчёт по данным Мосбиржи, не рекомендация. Анализ скрина и выводы появятся на следующем этапе.</i>")
+    lines.append("<i>Это расчёт по данным Мосбиржи без модели: ключ Yandex AI Studio не задан.</i>")
     return "\n".join(lines)
 
 

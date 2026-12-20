@@ -62,7 +62,7 @@ class IssClient:
 
     def active_contracts(self, asset: str = "BR") -> pd.DataFrame:
         """Торгующиеся контракты: SECID, срок, шаг цены, стоимость шага, ГО. По сроку."""
-        cols = "SECID,SHORTNAME,ASSETCODE,LASTTRADEDATE,MINSTEP,STEPPRICE,INITIALMARGIN"
+        cols = "SECID,SHORTNAME,ASSETCODE,LASTTRADEDATE,MINSTEP,STEPPRICE,INITIALMARGIN,PREVSETTLEPRICE"
         df = _table(self._get(f"{FORTS}/securities", **{"iss.only": "securities", "securities.columns": cols}), "securities")
         df = df[df["ASSETCODE"] == asset].copy()
         df["LASTTRADEDATE"] = pd.to_datetime(df["LASTTRADEDATE"]).dt.date
