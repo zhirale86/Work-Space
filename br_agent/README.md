@@ -1,30 +1,55 @@
-# br_agent — данные и индикаторы для анализа фьючерса BR
+# br_agent — Telegram-бот для анализа фьючерса BR
 
-Этап 1 из плана `docs/BR_TELEGRAM_AGENT_PLAN.md`: загрузка данных Мосбиржи, непрерывный ряд и расчёт индикаторов. Языковая модель здесь не используется.
+План: `docs/BR_TELEGRAM_AGENT_PLAN.md`. Готовы этап 1 (данные Мосбиржи, непрерывный ряд, индикаторы) и этап 2 (бот без языковой модели).
 
-## Запуск
+## Бот (этап 2)
+
+Что умеет:
+- **Скриншот из QUIK** → кнопки `M15 · H1 · H4 · D1` → сводка по данным биржи: цена, ATR, EMA, RSI, структура, уровни, ГО. Скрин сохраняется, на этапе 3 его прочитает модель.
+- `/analyze` — та же сводка без скриншота.
+- `/size 90,50 89,90` — число контрактов по вашему % риска, пределу ГО и лимиту. Можно без чисел, тогда бот спросит вход и стоп.
+- `/settings` — депозит, % риска (по умолчанию 1%), максимум контрактов (10), предел ГО (30% депозита). У каждого пользователя свои.
+- Отвечает только Telegram ID из `ALLOWED_USER_IDS`, остальных молча игнорирует.
+
+### Подготовка
+
+1. В Telegram: @BotFather → `/newbot` → получить токен.
+2. Узнать Telegram ID всех троих у бота @userinfobot.
+3. Скачать корневой сертификат НУЦ Минцифры «Russian Trusted Root CA» с gosuslugi.ru/crt и сохранить в PEM. Если файл в формате DER (`.cer`), перевести: `openssl x509 -inform der -in russian_trusted_root_ca.cer -out russian_trusted_root_ca.pem`.
+4. Скопировать `br_agent/.env.example` в `.env` в корне репозитория и заполнить.
+
+### Запуск на компьютере
 
 ```bash
 pip install -r br_agent/requirements.txt
+python -m br_agent.bot
 ```
 
-Сертификат Мосбиржи выпущен НУЦ Минцифры. Скачайте корневой сертификат «Russian Trusted Root CA» с Госуслуг (gosuslugi.ru/crt) и укажите путь к нему:
+### Запуск на сервере через Docker
+
+```bash
+docker build -t br-agent .
+docker run -d --name br-agent --restart unless-stopped --env-file .env -v $PWD/data:/data -v $PWD/certs:/certs br-agent
+```
+
+Сертификат положите в `certs/russian_trusted_root_ca.pem`, в `.env` укажите `MOEX_CA_BUNDLE=/certs/russian_trusted_root_ca.pem`.
+
+### Тесты
+
+```bash
+python -m pytest -q -c br_agent/pytest.ini br_agent
+```
+
+## Данные и индикаторы (этап 1)
+
+### Сводка из консоли, без бота
 
 ```bash
 export MOEX_CA_BUNDLE=/путь/к/russian_trusted_root_ca.pem
-```
-
-Сводка по таймфрейму (M15, H1, H4, D1, W1 и др.):
-
-```bash
 python -m br_agent H1
 ```
 
-Тесты (без сети, на сохранённых ответах биржи):
-
-```bash
-python -m pytest -q br_agent
-```
+Таймфреймы: M15, H1, H4, D1, W1 и др. Тесты не ходят в сеть: используются сохранённые ответы биржи и фальшивый Telegram.
 
 ## Что внутри
 
@@ -37,6 +62,11 @@ python -m pytest -q br_agent
 | `data/loader.py` | Собирает ряд нужного таймфрейма (~300 свечей) |
 | `analysis/indicators.py` | EMA, ATR, RSI, относительный объём, экстремумы, уровни, структура тренда |
 | `analysis/snapshot.py` | Сводка чисел для технического субагента |
+| `bot/handlers.py` | Команды и кнопки Telegram, белый список |
+| `bot/storage.py` | SQLite: настройки пользователей и журнал запросов |
+| `bot/sizing.py` | Калькулятор позиции: риск, ГО, лимит |
+| `bot/market.py` | Кэш данных биржи, загрузка в фоне |
+| `bot/formatting.py` | Тексты ответов |
 
 ## Что выяснилось на живых данных (20.12.2026)
 
