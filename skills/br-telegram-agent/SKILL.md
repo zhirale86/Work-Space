@@ -65,7 +65,7 @@ description: Развернуть, запустить, проверить и д�
 
 ## Проверка
 
-1. Тесты не ходят в сеть, Telegram и модель подменены. Ожидается `60 passed`:
+1. Тесты не ходят в сеть, Telegram и модель подменены. Ожидается `61 passed`:
    ```bash
    python -m pytest -q -c br_agent/pytest.ini br_agent
    ```

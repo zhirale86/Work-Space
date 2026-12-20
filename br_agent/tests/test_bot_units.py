@@ -85,3 +85,14 @@ def test_market_cache_ttl():
 
 def test_pct_sign():
     assert fmt.pct(6.7) == "+6,70%" and fmt.pct(-0.14) == "−0,14%" and fmt.pct(0) == "0,00%"
+
+
+def test_env_file_with_bom(tmp_path, monkeypatch):
+    from br_agent.bot.config import load_env_file
+    p = tmp_path / ".env"
+    p.write_bytes("\ufeffBOT_TOKEN_TEST=abc\r\nALLOWED_TEST=1, 2\r\n".encode("utf-8"))
+    monkeypatch.delenv("BOT_TOKEN_TEST", raising=False)
+    monkeypatch.delenv("ALLOWED_TEST", raising=False)
+    load_env_file(p)
+    import os
+    assert os.environ["BOT_TOKEN_TEST"] == "abc" and os.environ["ALLOWED_TEST"] == "1, 2"
