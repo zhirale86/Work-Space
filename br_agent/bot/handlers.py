@@ -79,7 +79,10 @@ class AccessMiddleware(BaseMiddleware):
     ) -> Any:
         user = getattr(event, "from_user", None)
         if user is None or user.id not in self.allowed:
-            log.warning("отказ в доступе: user_id=%s", getattr(user, "id", None))
+            log.warning(
+                "отказ в доступе: user_id=%s name=%s username=%s",
+                getattr(user, "id", None), getattr(user, "full_name", None), getattr(user, "username", None),
+            )
             return None
         return await handler(event, data)
 
