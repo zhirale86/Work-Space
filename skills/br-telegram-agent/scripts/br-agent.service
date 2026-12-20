@@ -1,0 +1,16 @@
+# systemd-служба для VPS (Linux). Путь /opt/br-agent замените на свой.
+# Установка: sudo cp scripts/br-agent.service /etc/systemd/system/ && sudo systemctl enable --now br-agent
+[Unit]
+Description=BR Telegram analysis bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/br-agent
+ExecStart=/opt/br-agent/.venv/bin/python -m br_agent.bot
+Restart=always
+RestartSec=10
+User=bragent
+
+[Install]
+WantedBy=multi-user.target
