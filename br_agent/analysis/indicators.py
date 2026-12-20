@@ -55,7 +55,8 @@ def swings(df: pd.DataFrame, left: int = 3, right: int = 3) -> pd.DataFrame:
 
 
 def levels(sw: pd.DataFrame, tolerance: float) -> pd.DataFrame:
-    """Группирует экстремумы, лежащие ближе `tolerance` (в пунктах цены), в уровни.
+    """Группирует экстремумы в уровни. Ширина уровня (от нижней точки до верхней) не больше
+    `tolerance` в пунктах цены, иначе соседние точки сцепляются в широкую полосу.
 
     Возвращает price (среднее), touches (число касаний), last_touch, сортировка по цене.
     """
@@ -64,7 +65,7 @@ def levels(sw: pd.DataFrame, tolerance: float) -> pd.DataFrame:
     pts = sw.reset_index(names="ts").sort_values("price")
     clusters: list[list[tuple[float, pd.Timestamp]]] = []
     for price, ts in zip(pts["price"], pts["ts"]):
-        if clusters and price - clusters[-1][-1][0] <= tolerance:
+        if clusters and price - clusters[-1][0][0] <= tolerance:
             clusters[-1].append((price, ts))
         else:
             clusters.append([(price, ts)])

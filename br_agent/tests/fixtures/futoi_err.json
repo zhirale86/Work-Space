@@ -1,0 +1,13 @@
+{
+"futoi": {
+	"columns": ["ERROR_MESSAGE"], 
+	"data": [
+		["Invalid date. Free users can't receive data for the last 14 days (2026-12-06)."]
+	]
+},
+"futoi.dates": {
+	"columns": ["from", "till"], 
+	"data": [
+		["2020-01-03", "2026-12-20"]
+	]
+}}

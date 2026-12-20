@@ -55,6 +55,14 @@ def test_levels_cluster_close_points():
     assert abs(lv["price"].iloc[1] - 93.05) < 1e-9
 
 
+def test_levels_do_not_chain_into_wide_band():
+    idx = pd.date_range("2026-12-01", periods=6, freq="1h")
+    sw = pd.DataFrame({"kind": "high", "price": [90.0, 90.15, 90.3, 90.45, 90.6, 90.75]}, index=idx)
+    lv = ind.levels(sw, tolerance=0.2)
+    assert (lv["touches"] <= 2).all()
+    assert len(lv) == 3
+
+
 def test_snapshot_shape():
     df = make_bars(zigzag(n_waves=30), spread=0.2)
     df["contract"] = "BRF7"

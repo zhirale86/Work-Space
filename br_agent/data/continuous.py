@@ -4,9 +4,13 @@
 дня торгов текущего. Праздники Мосбиржи не учитываются (берутся будни), для ролла это
 сдвигает дату не больше чем на день-два.
 
-Корректировка аддитивная (back-adjustment): весь ряд до ролла сдвигается на разницу цен
-нового и старого контракта в момент перехода. Последний сегмент совпадает с реальными ценами,
-поэтому текущие уровни и стопы считаются в настоящих ценах. Объём не корректируется.
+Корректировка (back-adjustment): история до ролла приводится к цене нового контракта.
+- "ratio" (по умолчанию): умножение на отношение цен нового и старого контракта. Сохраняет
+  процентные изменения. Для BR это важно: из-за бэквордации сдвиг в пунктах за год
+  набегает до −35 $, и годовая история уезжает в нереальные цены.
+- "additive": сдвиг на разницу цен. Сохраняет размах свечей в пунктах.
+- "none": без корректировки, на стыках будут разрывы.
+Последний сегмент в любом случае совпадает с реальными ценами. Объём не корректируется.
 """
 
 from __future__ import annotations
@@ -37,7 +41,7 @@ def build_continuous(
     candles: dict[str, pd.DataFrame],
     contracts: list[Contract],
     days_before: int = 5,
-    adjust: bool = True,
+    adjust: str = "ratio",
 ) -> pd.DataFrame:
     """candles: SECID → свечи с DatetimeIndex и колонками open, high, low, close, volume.
 
@@ -50,7 +54,9 @@ def build_continuous(
         raise ValueError("нет свечей ни по одному контракту")
 
     segments: list[pd.DataFrame] = []
-    gaps: list[float] = []  # gaps[i] — разница цен при переходе с сегмента i на i+1
+    if adjust not in ("ratio", "additive", "none"):
+        raise ValueError(f"неизвестный способ корректировки: {adjust}")
+    gaps: list[tuple[float, float]] = []  # (цена старого, цена нового) при переходе с сегмента i на i+1
     start: pd.Timestamp | None = None
 
     for i, contract in enumerate(contracts):
@@ -79,32 +85,33 @@ def build_continuous(
     # поэтому выравниваем длину: лишние переходы в конце не нужны.
     gaps = gaps[: len(segments) - 1]
 
-    if adjust:
-        shift = 0.0
-        for i in range(len(segments) - 1, -1, -1):
-            seg = segments[i]
-            seg["raw_close"] = seg["close"]
+    shift, factor = 0.0, 1.0
+    for i in range(len(segments) - 1, -1, -1):
+        seg = segments[i]
+        seg["raw_close"] = seg["close"]
+        if adjust == "ratio":
+            seg[PRICE_COLS] = seg[PRICE_COLS] * factor
+        elif adjust == "additive":
             seg[PRICE_COLS] = seg[PRICE_COLS] + shift
-            if i > 0:
-                shift += gaps[i - 1]
-    else:
-        for seg in segments:
-            seg["raw_close"] = seg["close"]
+        if i > 0:
+            old_px, new_px = gaps[i - 1]
+            shift += new_px - old_px
+            factor *= new_px / old_px
 
     out = pd.concat(segments)
     out = out[~out.index.duplicated(keep="last")].sort_index()
     return out
 
 
-def _roll_gap(old: pd.DataFrame, new: pd.DataFrame, roll_ts: pd.Timestamp, old_id: str, new_id: str) -> float:
-    """Разница close(new) − close(old) на последней общей свече до ролла."""
+def _roll_gap(old: pd.DataFrame, new: pd.DataFrame, roll_ts: pd.Timestamp, old_id: str, new_id: str) -> tuple[float, float]:
+    """(close старого, close нового) на последней общей свече до ролла."""
     common = old.index[(old.index < roll_ts) & old.index.isin(new.index)]
     if len(common):
         ts = common.max()
-        return float(new.at[ts, "close"] - old.at[ts, "close"])
+        return float(old.at[ts, "close"]), float(new.at[ts, "close"])
     log.warning("нет общих свечей %s/%s до ролла %s, разрыв берётся по соседним свечам", old_id, new_id, roll_ts)
     before = old[old.index < roll_ts]
     after = new[new.index >= roll_ts]
     if before.empty or after.empty:
-        return 0.0
-    return float(after["close"].iloc[0] - before["close"].iloc[-1])
+        return 1.0, 1.0
+    return float(before["close"].iloc[-1]), float(after["close"].iloc[0])

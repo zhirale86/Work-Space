@@ -33,7 +33,8 @@ def snapshot(df: pd.DataFrame, tf: str, n_levels: int = 3) -> dict:
         }
 
     sw = ind.swings(df)
-    tol = float(atr_now) * 0.5 if pd.notna(atr_now) else last * 0.002
+    # допуск по медианному ATR: в тихие часы (выходные сессии) текущий ATR мал и дробит уровни
+    tol = float(atr_median) * 0.5 if pd.notna(atr_median) else last * 0.002
     lv = ind.levels(sw, tolerance=tol)
     supports = lv[lv["price"] < last].sort_values("price", ascending=False).head(n_levels)
     resistances = lv[lv["price"] > last].sort_values("price").head(n_levels)

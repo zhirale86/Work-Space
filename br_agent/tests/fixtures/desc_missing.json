@@ -1,0 +1,23 @@
+{
+"description": {
+	"columns": ["name", "title", "value", "type", "sort_order", "is_hidden", "precision"], 
+	"data": [
+		["SECID", "Краткий код", "BRZ9", "string", 1, 0, null],
+		["NAME", "Наименование серии инструмента", "Фьючерсный контракт BR-12.19", "string", 2, 0, null],
+		["SHORTNAME", "Краткое наименование контракта", "BR-12.19", "string", 3, 0, null],
+		["LATNAME", "Английское наименование", "BR-12.19", "string", 4, 1, null],
+		["DELIVERYTYPE", "Исполнение", "Закрытие позиций с расчетом вариационной маржи, в качестве цены исполнения принимается значение ICE Brent Index.", "string", 5, 0, null],
+		["FRSTTRADE", "Начало обращения", "2018-11-27", "date", 9, 0, null],
+		["LSTTRADE", "Последний день обращения", "2019-12-02", "date", 10, 0, null],
+		["LSTDELDATE", "Дата экспирации", "2019-12-02", "date", 11, 0, null],
+		["ASSETCODE", "Код базового актива", "BR", "string", 20, 0, null],
+		["EXECTYPE", "Тип контракта", "Расчетный", "string", 21, 0, null],
+		["LOTSIZE", "Лот", "10", "number", 22, 0, null],
+		["CONTRACTNAME", "Наименование контракта", "Фьючерсный контракт на нефть Brent", "string", 23, 0, null],
+		["UNIT", "Котировка", "в долларах США за 1 баррель", "string", 27, 0, null],
+		["TYPENAME", "Вид контракта", "Фьючерс", "string", 9000, 0, null],
+		["GROUP", "Код типа инструмента", "futures_forts", "string", 9001, 1, null],
+		["TYPE", "Тип бумаги", "futures", "string", 10000, 1, null],
+		["GROUPNAME", "Типа инструмента", "Фьючерсы", "string", 10011, 1, null]
+	]
+}}
