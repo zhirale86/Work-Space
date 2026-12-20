@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import os
+import ssl
+
 from aiogram import Bot, Dispatcher
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiohttp import ClientSession, TCPConnector
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.types import BotCommand
@@ -33,5 +38,17 @@ def build_dispatcher(config: Config, db: Storage, market: Market) -> Dispatcher:
     return dp
 
 
+class EnvProxySession(AiohttpSession):
+    """Сессия, которая ходит в Telegram через прокси из HTTPS_PROXY и доверяет системным
+    сертификатам (SSL_CERT_FILE). Обычная сессия aiogram игнорирует и то и другое."""
+
+    async def create_session(self) -> ClientSession:
+        if self._session is None or self._session.closed:
+            ctx = ssl.create_default_context(cafile=os.environ.get("SSL_CERT_FILE") or None)
+            self._session = ClientSession(connector=TCPConnector(ssl=ctx, limit=100), trust_env=True)
+        return self._session
+
+
 def build_bot(config: Config) -> Bot:
-    return Bot(config.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    session = EnvProxySession() if os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") else None
+    return Bot(config.bot_token, session=session, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
